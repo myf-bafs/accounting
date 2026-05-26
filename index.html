@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>會計網頁遊戲 - 完整版 (第一關 + 第二關)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --c-asset: #10b981; --c-asset-dark: #059669;
+            --c-liability: #ef4444; --c-liability-dark: #dc2626;
+            --c-equity: #8b5cf6; --c-equity-dark: #7c3aed;
+            --c-revenue: #f59e0b; --c-revenue-dark: #d97706;
+            --c-expense: #3b82f6; --c-expense-dark: #2563eb;
+            --c-drawings: #ec4899; --c-drawings-dark: #be185d; 
+            
+            --dr-color: #0ea5e9; --dr-dark: #0284c7; 
+            --cr-color: #ef4444; --cr-dark: #dc2626; 
+            
+            /* 針對深色背景的高對比度文字顏色 */
+            --dr-text-bright: #38bdf8; 
+            --cr-text-bright: #f87171; 
+            
+            --bg-battle: linear-gradient(180deg, #0f172a 0%, #020617 100%);
+        }
+
+        * { box-sizing: border-box; font-family: 'Nunito', 'Segoe UI', sans-serif; user-select: none; }
+
+        body {
+            background-color: #000; margin: 0; min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            padding: 10px; transition: background-color 0.1s;
+        }
+
+        #game-container {
+            background: var(--bg-battle); max-width: 500px; width: 100%;
+            height: 850px; max-height: 95vh; border-radius: 20px;
+            box-shadow: 0 0 0 10px #1e293b, 0 25px 50px rgba(0,0,0,0.8);
+            display: flex; flex-direction: column; position: relative;
+            overflow: hidden; border: 2px solid #334155;
+        }
+
+        /* --- HUD --- */
+        .hud {
+            padding: 15px 20px; background: rgba(0, 0, 0, 0.8);
+            border-bottom: 2px solid #334155; z-index: 10; display: none;
+        }
+        .stat-row { display: flex; align-items: center; margin-bottom: 8px; justify-content: space-between;}
+        .stat-label { color: white; font-weight: 900; width: 75px; font-size: 14px;}
+        .level-title { color: #fbbf24; font-weight: 900; font-size: 16px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        
+        .stage-group { display: flex; align-items: center; gap: 10px; }
+        .stage-title { color: #38bdf8; font-weight: 900; font-size: 14px; background: rgba(56, 189, 248, 0.2); padding: 2px 8px; border-radius: 10px; }
+        .btn-home { background: #334155; color: white; border: none; padding: 4px 10px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: background 0.2s; font-size: 12px; }
+        .btn-home:hover { background: #475569; }
+
+        .bar-bg {
+            flex: 1; height: 16px; background: #334155; border-radius: 8px; margin: 0 10px; overflow: hidden;
+            border: 2px solid #1e293b; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        #hp-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #ef4444); transition: width 0.3s; }
+        #exp-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #d97706, #fbbf24); transition: width 0.4s; }
+
+        /* --- 戰鬥區域 --- */
+        #battle-arena {
+            flex: 1; position: relative; display: flex; flex-direction: column; justify-content: center;
+            background: radial-gradient(circle at 50% 50%, #1e293b 0%, transparent 80%);
+            overflow: hidden; display: none;
+        }
+
+        /* 第一關元素 */
+        #l1-content { display: flex; flex-direction: column; align-items: center; position: relative; }
+        .monster-sprite { font-size: 80px; filter: drop-shadow(0 15px 10px rgba(0,0,0,0.6)); margin-bottom: 15px; z-index: 2; }
+        .monster-idle { animation: float-monster 3s ease-in-out infinite; }
+        @keyframes float-monster { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-15px); } }
+        .monster-name-tag {
+            background: rgba(255, 255, 255, 0.95); color: #0f172a; padding: 8px 16px;
+            border-radius: 30px; font-weight: 900; font-size: 18px; text-align: center;
+            border: 3px solid #cbd5e1; box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+        }
+
+        /* 第二關元素 */
+        #l2-content { display: none; flex: 1; flex-direction: column; position: relative; }
+        #scenario-card {
+            position: relative; top: auto; left: auto; transform: none;
+            background: rgba(255, 255, 255, 0.95); padding: 12px 15px;
+            border-radius: 15px; text-align: center; color: #0f172a;
+            border: 4px solid #cbd5e1; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 10; width: 90%;
+            margin: 12px auto 5px; flex-shrink: 0;
+        }
+        .scenario-text { font-size: 18px; font-weight: 900; margin-bottom: 5px; }
+
+        #duel-stage {
+            display: flex; flex-direction: column; justify-content: center;
+            align-items: center; flex: 1; padding: 5px 18px 12px;
+            gap: 10px; position: relative;
+        }
+        .taccount {
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #475569; border-radius: 10px;
+            width: 100%; max-width: 400px; overflow: hidden;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .taccount.active { border-color: #fbbf24; box-shadow: 0 0 20px rgba(251,191,36,0.25); }
+        .tacc-title {
+            background: #1e293b; color: white; font-weight: 900;
+            font-size: 13px; text-align: center; padding: 5px 10px;
+            border-bottom: 2px solid #475569;
+        }
+        .tacc-body { display: flex; min-height: 44px; }
+        .tacc-side {
+            flex: 1; display: flex; align-items: center; justify-content: center;
+            padding: 6px 4px; cursor: pointer;
+            transition: background 0.3s, box-shadow 0.3s;
+            user-select: none;
+        }
+        .tacc-side:hover { background: rgba(255,255,255,0.04); }
+        .tacc-side.selected.tacc-dr {
+            background: linear-gradient(135deg, rgba(56,189,248,0.35), rgba(56,189,248,0.1));
+            box-shadow: inset 0 0 20px rgba(56,189,248,0.2);
+        }
+        .tacc-side.selected.tacc-cr {
+            background: linear-gradient(135deg, rgba(239,68,68,0.35), rgba(239,68,68,0.1));
+            box-shadow: inset 0 0 20px rgba(239,68,68,0.2);
+        }
+        .tacc-divider { width: 2px; background: #475569; flex-shrink: 0; }
+        .tacc-side-inner {
+            display: flex; flex-direction: column; align-items: center;
+            gap: 1px; line-height: 1.15;
+        }
+        .tacc-label { font-weight: 900; font-size: 12px; }
+        .tacc-dr .tacc-label { color: var(--dr-text-bright); }
+        .tacc-cr .tacc-label { color: var(--cr-text-bright); }
+        .tacc-side.selected .tacc-label { color: white; }
+        .tacc-arrow { font-size: 16px; min-height: 22px; line-height: 1; }
+        .tacc-desc { font-size: 10px; font-weight: 800; color: #94a3b8; min-height: 14px; }
+        .tacc-side.selected .tacc-desc { color: #e2e8f0; }
+        .tacc-correct { animation: tacc-correct 0.6s ease-in-out 2; }
+        @keyframes tacc-correct { 0%,100% { border-color: #475569; } 50% { border-color: #10b981; box-shadow: 0 0 20px rgba(16,185,129,0.4); } }
+        .tacc-wrong { animation: tacc-wrong 0.3s ease-in-out 2; }
+        @keyframes tacc-wrong { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        .faction { display: flex; flex-direction: column; align-items: center; position: relative; z-index: 2; width: 100px; }
+        .avatar { font-size: 70px; filter: drop-shadow(0 15px 10px rgba(0,0,0,0.6)); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .faction-label {
+            margin-top: 10px; font-weight: 900; font-size: 16px; padding: 5px 15px; border-radius: 20px; color: white;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.3); text-align: center; line-height: 1.15;
+        }
+        .dr-label { background: var(--dr-dark); border: 2px solid var(--dr-color); }
+        .cr-label { background: var(--cr-dark); border: 2px solid var(--cr-color); }
+
+        /* Class Selection */
+        #class-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin: 10px 0; }
+        .class-card {
+            background: #1e293b; border: 2px solid #334155; border-radius: 15px;
+            padding: 15px 10px; text-align: center; cursor: pointer;
+            transition: all 0.25s; user-select: none;
+        }
+        .class-card:hover { transform: translateY(-5px); border-color: #fbbf24; box-shadow: 0 10px 25px rgba(251,191,36,0.2); }
+        .class-card.selected {
+            border-color: #fbbf24; transform: translateY(-5px);
+            background: linear-gradient(135deg, #1e293b, #2d1b00);
+            box-shadow: 0 0 25px rgba(251,191,36,0.35);
+        }
+        .class-icon { font-size: 36px; margin-bottom: 6px; }
+        .class-name { color: white; font-weight: 900; font-size: 15px; margin-bottom: 4px; }
+        .class-desc { color: #94a3b8; font-size: 11px; font-weight: 700; line-height: 1.3; }
+
+        /* L2 Monster */
+        #l2-monster-row { animation: l2monster-idle 2.5s ease-in-out infinite; }
+        @keyframes l2monster-idle { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+        /* Level 3 - DSE Trial Balance */
+        .tb-row {
+            display:flex; align-items:stretch; font-size:12px; font-weight:800; color:white;
+            border-bottom:1px solid #334155; transition:background 0.2s;
+        }
+        .tb-row:last-child { border-bottom:none; }
+        .tb-row:hover { background:rgba(255,255,255,0.03); }
+        .tb-row .tb-name {
+            flex:1.5; display:flex; align-items:center; padding:6px 8px;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        }
+        .tb-row .tb-cell {
+            flex:1; display:flex; align-items:center; justify-content:flex-end;
+            padding:6px 10px; cursor:pointer; transition:all 0.2s;
+            border-left:1px solid #334155; min-height:36px;
+            background:rgba(0,0,0,0.15); position:relative;
+        }
+        .tb-row .tb-cell:hover { background:rgba(255,255,255,0.06); }
+        .tb-row .tb-cell.occupied {
+            background:rgba(255,255,255,0.03); cursor:default;
+        }
+        .tb-row .tb-cell.occupied-dr { background:rgba(59,130,246,0.12); }
+        .tb-row .tb-cell.occupied-cr { background:rgba(168,85,247,0.12); }
+        .tb-row .tb-cell .tb-placeholder {
+            color:#475569; font-size:11px; font-weight:400; width:100%; text-align:center;
+        }
+        .tb-row .tb-cell .tb-amount {
+            color:inherit; font-size:12px; font-weight:900; white-space:nowrap;
+        }
+        .tb-row .tb-cell .tb-amount.dr-amt { color:var(--dr-text-bright); }
+        .tb-row .tb-cell .tb-amount.cr-amt { color:var(--cr-text-bright); }
+        .tb-row.correct { background:rgba(16,185,129,0.1); }
+        .tb-row.correct .tb-cell.occupied-dr { background:rgba(16,185,129,0.18); }
+        .tb-row.correct .tb-cell.occupied-cr { background:rgba(16,185,129,0.18); }
+        .tb-row.wrong { background:rgba(239,68,68,0.1); }
+        .tb-row.wrong .tb-cell { background:rgba(239,68,68,0.15) !important; }
+        .tb-row.resolved .tb-cell { cursor:default; pointer-events:none; }
+
+        /* Teaching Modal */
+        #teach-overlay {
+            display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+            background:rgba(0,0,0,0.75); z-index:100; justify-content:center; align-items:center;
+        }
+        #teach-box {
+            background:#1e293b; border:2px solid #7c3aed; border-radius:16px;
+            padding:20px; max-width:420px; width:90%; max-height:80vh; overflow-y:auto;
+        }
+        #teach-box .teach-title { color:#fbbf24; font-size:20px; font-weight:900; margin-bottom:10px; }
+        #teach-box .teach-section { margin-bottom:12px; }
+        #teach-box .teach-section .sec-title { color:#94a3b8; font-size:13px; font-weight:900; margin-bottom:4px; }
+        #teach-box .teach-section .sec-body { color:#e2e8f0; font-size:12px; font-weight:700; line-height:1.6; }
+        #teach-box .teach-example {
+            background:rgba(0,0,0,0.3); border:1px solid #475569; border-radius:8px;
+            padding:8px 10px; font-size:11px; font-weight:700; margin:6px 0;
+        }
+        #teach-box .teach-example .ex-row { display:flex; padding:2px 0; }
+        #teach-box .teach-example .ex-row .ex-n { flex:1.5; color:#94a3b8; }
+        #teach-box .teach-example .ex-row .ex-d { flex:1; text-align:right; color:var(--dr-text-bright); }
+        #teach-box .teach-example .ex-row .ex-c { flex:1; text-align:right; color:var(--cr-text-bright); }
+        #teach-box .teach-example .ex-sep { border-top:1px solid #475569; margin:3px 0; }
+        #teach-box .teach-close {
+            background:#7c3aed; color:white; border:none; padding:8px 24px; border-radius:20px;
+            font-weight:900; font-size:14px; cursor:pointer; margin-top:8px; width:100%;
+        }
+        #teach-box .teach-close:hover { background:#6d28d9; }
+
+        /* --- 戰鬥特效 (CSS 動畫) --- */
+        .anim-die-monster { animation: monster-die 0.6s forwards !important; }
+        @keyframes monster-die { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.3) rotate(10deg); filter: brightness(2); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+        
+        .anim-grow { transform: scale(1.4) translateY(-10px) !important; filter: drop-shadow(0 0 20px rgba(255,255,255,0.8)); }
+        @keyframes punch-right { 0%, 100% { transform: translateX(0) scale(1); } 50% { transform: translateX(120px) scale(1.2); z-index: 50; } }
+        @keyframes punch-left { 0%, 100% { transform: translateX(0) scale(1); } 50% { transform: translateX(-120px) scale(1.2); z-index: 50; } }
+        .anim-punch-dr { animation: punch-right 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .anim-punch-cr { animation: punch-left 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .anim-die-card { animation: card-die 0.6s forwards !important; }
+        @keyframes card-die { 0% { transform: scale(1); opacity: 1; filter: brightness(1); } 50% { transform: scale(1.15); filter: brightness(2); } 100% { transform: scale(0); opacity: 0; } }
+        .anim-shake { animation: screen-shake 0.4s; }
+        @keyframes screen-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-15px) rotate(-2deg); } 40%, 80% { transform: translateX(15px) rotate(2deg); } }
+        .dmg-text {
+            position: absolute; font-size: 45px; font-weight: 900; color: #fbbf24; text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+            pointer-events: none; z-index: 50; opacity: 0; animation: dmg-float 1s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes dmg-float { 0% { opacity: 1; transform: translateY(0) scale(0.5); } 50% { transform: translateY(-80px) scale(1.2); } 100% { opacity: 0; transform: translateY(-120px) scale(1); } }
+
+        /* --- 對話框 & 菜單 --- */
+        #dialogue-box {
+            background: #1e293b; color: #ffffff; padding: 15px 20px; font-size: 16px; font-weight: 800;
+            min-height: 70px; line-height: 1.4; text-align: center; border-bottom: 2px solid #334155;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5); display: none;
+        }
+        #menus { background: #0f172a; padding: 20px; border-top: 4px solid #334155; display: none; }
+
+        /* 第一關菜單 */
+        #menu-l1 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .btn-magic {
+            border: none; border-radius: 12px; padding: 15px 10px; font-size: 15px; font-weight: 900; color: white;
+            cursor: pointer; transition: transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+        }
+        .btn-magic:active { transform: scale(0.95); }
+        .btn-magic:disabled { filter: grayscale(1); cursor: not-allowed; opacity: 0.5; }
+        .btn-asset { background: var(--c-asset); box-shadow: 0 5px 0 var(--c-asset-dark); }
+        .btn-liability { background: var(--c-liability); box-shadow: 0 5px 0 var(--c-liability-dark); }
+        .btn-equity { background: var(--c-equity); box-shadow: 0 5px 0 var(--c-equity-dark); }
+        .btn-drawings { background: var(--c-drawings); box-shadow: 0 5px 0 var(--c-drawings-dark); }
+        .btn-revenue { background: var(--c-revenue); box-shadow: 0 5px 0 var(--c-revenue-dark); }
+        .btn-expense { background: var(--c-expense); box-shadow: 0 5px 0 var(--c-expense-dark); }
+
+        /* 第二關菜單 */
+        #menu-l2 { display: none; flex-direction: column; gap: 15px; }
+        .acc-row { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 12px 15px; border-radius: 12px; border: 2px solid #334155; }
+        .acc-name { font-size: 17px; color: white; font-weight: 800; flex: 1; }
+        .toggle-group { display: flex; gap: 10px; }
+        .btn-toggle { padding: 8px 15px; border-radius: 8px; font-weight: 900; font-size: 16px; border: none; background: #334155; color: #94a3b8; cursor: pointer; transition: all 0.2s; }
+        .btn-toggle:active { transform: scale(0.9); }
+        .btn-toggle.active-dr { background: var(--dr-color); color: white; box-shadow: 0 4px 0 var(--dr-dark); transform: translateY(-2px); }
+        .btn-toggle.active-cr { background: var(--cr-color); color: white; box-shadow: 0 4px 0 var(--cr-dark); transform: translateY(-2px); }
+        .btn-cast { background: linear-gradient(90deg, var(--dr-color) 0%, var(--cr-color) 100%); color: white; border: none; padding: 15px; border-radius: 12px; font-size: 20px; font-weight: 900; cursor: pointer; margin-top: 5px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); transition: transform 0.1s; }
+        .btn-cast:active { transform: scale(0.98); }
+        .btn-cast:disabled { filter: grayscale(1); cursor: not-allowed; opacity: 0.5; }
+
+        /* --- 主選單與教學畫面 (Intro Screen) --- */
+        .intro-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.95); z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; backdrop-filter: blur(10px); transition: opacity 0.3s;
+        }
+        .main-title { color: white; font-size: 40px; font-weight: 900; margin-bottom: 5px; text-shadow: 0 4px 15px rgba(255,255,255,0.4); letter-spacing: 2px;}
+        .intro-title { color: #fbbf24; font-size: 28px; font-weight: 900; margin-bottom: 10px; text-shadow: 0 4px 10px rgba(251,191,36,0.3); }
+        .intro-sub { color: #e2e8f0; font-size: 16px; font-weight: 700; margin-bottom: 30px; }
+        
+        .rule-card { background: #1e293b; border: 2px solid #334155; border-radius: 15px; width: 100%; padding: 20px; margin-bottom: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .rule-dr { border-left: 5px solid var(--dr-text-bright); }
+        .rule-cr { border-left: 5px solid var(--cr-text-bright); }
+        .rule-header { font-size: 17px; font-weight: 900; color: white; margin-bottom: 15px; line-height: 1.4; }
+        .rule-row { display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; padding: 10px 15px; background: rgba(0,0,0,0.6); border-radius: 8px; margin-bottom: 8px; }
+        
+        .text-dr { color: var(--dr-text-bright); font-size: 18px; text-shadow: 0 0 5px rgba(56, 189, 248, 0.4); }
+        .text-cr { color: var(--cr-text-bright); font-size: 18px; text-shadow: 0 0 5px rgba(248, 113, 113, 0.4); }
+        
+        .btn-start { background: linear-gradient(90deg, #fbbf24, #d97706); color: white; border: none; padding: 15px 30px; border-radius: 50px; font-size: 20px; font-weight: 900; cursor: pointer; box-shadow: 0 5px 15px rgba(217, 119, 6, 0.4); transition: transform 0.2s; margin-top: 15px; width: 100%; }
+        .btn-start:hover { transform: scale(1.05); } .btn-start:active { transform: scale(0.95); }
+        
+        .btn-menu-option { background: #1e293b; color: white; border: 2px solid #334155; padding: 20px; border-radius: 15px; font-size: 18px; font-weight: 900; cursor: pointer; width: 100%; margin-bottom: 15px; transition: all 0.2s; text-align: left; display: flex; align-items: center; gap: 15px;}
+        .btn-menu-option:hover { background: #334155; transform: translateX(5px); border-color: #fbbf24; }
+        .btn-menu-option .icon { font-size: 30px; }
+
+        /* 第一關教學專用樣式 */
+        .category-grid { text-align: left; font-size: 15px; font-weight: 700; color: #f8fafc; display: flex; flex-direction: column; gap: 8px; }
+        .cat-row { display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.4); padding: 8px 12px; border-radius: 8px;}
+        .cat-badge { padding: 4px 8px; border-radius: 6px; color: white; font-size: 13px; font-weight: 900; min-width: 50px; text-align: center; text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
+        .bg-asset { background: var(--c-asset); box-shadow: 0 2px 0 var(--c-asset-dark); }
+        .bg-liability { background: var(--c-liability); box-shadow: 0 2px 0 var(--c-liability-dark); }
+        .bg-equity { background: var(--c-equity); box-shadow: 0 2px 0 var(--c-equity-dark); }
+        .bg-drawings { background: var(--c-drawings); box-shadow: 0 2px 0 var(--c-drawings-dark); }
+        .bg-revenue { background: var(--c-revenue); box-shadow: 0 2px 0 var(--c-revenue-dark); }
+        .bg-expense { background: var(--c-expense); box-shadow: 0 2px 0 var(--c-expense-dark); }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <!-- 主選單 (Main Menu) -->
+    <div id="main-menu" class="intro-screen">
+        <div class="main-title">會計魔法學院</div>
+        <div class="intro-sub" style="margin-bottom: 10px; font-size: 18px; color: #fbbf24;">The Accounting Quest</div>
+        <div style="color:#94a3b8; font-size:12px; font-weight:700; margin-bottom:25px; line-height:1.6; background:#1e293b; padding:12px 15px; border-radius:12px; border:2px solid #334155; text-align:left;">
+            📖 在遙遠的會計大陸上，邪惡的「亂帳魔王」正在肆虐⋯⋯<br>
+            你——剛從會計魔法學院畢業的見習會計師——<br>
+            必須運用 <span style="color:var(--dr-text-bright);">借 (Dr)</span> 與 <span style="color:var(--cr-text-bright);">貸 (Cr)</span> 魔法，<br>
+            淨化所有錯亂的帳目，恢復財務秩序！
+        </div>
+        
+        <button class="btn-menu-option" onclick="showClassSelect(1)">
+            <span class="icon">🛡️</span>
+            <div>
+                <div style="color: #38bdf8;">第一關：分類大挑戰</div>
+                <div style="font-size: 13px; color: #94a3b8; font-weight: 700; margin-top: 5px;">熟習五大類別，打好會計基礎</div>
+            </div>
+        </button>
+        
+        <button class="btn-menu-option" onclick="showClassSelect(15)">
+            <span class="icon">🔮</span>
+            <div>
+                <div style="color: #10b981;">第1.5關：借貸試煉</div>
+                <div style="font-size: 13px; color: #94a3b8; font-weight: 700; margin-top: 5px;">判斷增減該借還是該貸</div>
+            </div>
+        </button>
+        
+        <button class="btn-menu-option" onclick="showClassSelect(2)">
+            <span class="icon">⚡</span>
+            <div>
+                <div style="color: #f87171;">第二關：雙重對決 (Dr/Cr)</div>
+                <div style="font-size: 13px; color: #94a3b8; font-weight: 700; margin-top: 5px;">實戰雙式簿記，一借一貸</div>
+            </div>
+        </button>
+        
+        <button class="btn-menu-option" onclick="showClassSelect(3)">
+            <span class="icon">⚖️</span>
+            <div>
+                <div style="color: #a78bfa;">第三關：試算表之塔</div>
+                <div style="font-size: 13px; color: #94a3b8; font-weight: 700; margin-top: 5px;">編製試算表，借貸平衡</div>
+            </div>
+        </button>
+    </div>
+
+    <!-- Class Selection Screen -->
+    <div id="class-select" class="intro-screen" style="display: none; opacity: 0;">
+        <div class="intro-title">👤 選擇你的職業</div>
+        <div class="intro-sub" style="margin-bottom: 15px;">每種職業有獨特能力，助你征戰會計世界！</div>
+        <div id="class-grid">
+            <div class="class-card" id="class-warrior" onclick="selectClass('warrior')">
+                <div class="class-icon">🛡️</div>
+                <div class="class-name">資產戰士</div>
+                <div class="class-desc">HP +2<br>資產題經驗 +50%</div>
+            </div>
+            <div class="class-card" id="class-mage" onclick="selectClass('mage')">
+                <div class="class-icon">✨</div>
+                <div class="class-name">收入法師</div>
+                <div class="class-desc">收入題經驗 +50%<br>20% 機率雙倍經驗</div>
+            </div>
+            <div class="class-card" id="class-knight" onclick="selectClass('knight')">
+                <div class="class-icon">🔥</div>
+                <div class="class-name">費用騎士</div>
+                <div class="class-desc">答錯 50% 不扣血<br>費用題經驗 +50%</div>
+            </div>
+            <div class="class-card" id="class-sage" onclick="selectClass('sage')">
+                <div class="class-icon">👑</div>
+                <div class="class-name">資本賢者</div>
+                <div class="class-desc">全類別經驗 +20%<br>起始 EXP +30</div>
+            </div>
+        </div>
+        <button class="btn-home" style="margin-top: 15px; padding: 10px 20px; font-size: 16px;" onclick="showMainMenu()">返回主選單</button>
+    </div>
+
+    <!-- Level 3 Intro -->
+    <div id="intro-3" class="intro-screen" style="display: none; opacity: 0;">
+        <div class="intro-title">📖 第三章：試算表之塔</div>
+        <div class="intro-sub" style="font-size:13px; color:#94a3b8; margin-bottom:15px;">通過雙重對決後，你來到了試算表之塔。<br>每個帳戶都有正常的餘額方向——<br>🛡️ 資產、🔥 費用、🛍️ 提用 → <span class="text-dr">借方餘額</span><br>⛓️ 負債、👑 資本、✨ 收入 → <span class="text-cr">貸方餘額</span><br>將帳戶放對位置，借貸總額就會相等！</div>
+        <button class="btn-start" onclick="showTeach(3)">📖 先看教學</button>
+        <button class="btn-start" onclick="startLevel3()" style="margin-top:8px;">⚖️ 直接開始</button>
+        <button class="btn-home" style="margin-top: 15px; padding: 10px 20px; font-size: 16px;" onclick="showMainMenu()">返回主選單</button>
+    </div>
+
+    <!-- Level 1 Intro -->
+    <div id="intro-1" class="intro-screen" style="display: none; opacity: 0;">
+        <div class="intro-title">📖 第一章：分類之森</div>
+        <div class="intro-sub" style="font-size:13px; color:#94a3b8; margin-bottom:15px;">歡迎來到會計世界！<br>所有交易都藏在六大類別之中——<br>資產、負債、資本、提用、收入、費用。<br>擊敗怪獸，將牠們正確分類！</div>
+        <button class="btn-start" onclick="showTeach(1)">📖 先看教學</button>
+        <button class="btn-start" onclick="startLevel1()" style="margin-top:8px;">⚔️ 直接開始</button>
+        <button class="btn-home" style="margin-top: 15px; padding: 10px 20px; font-size: 16px;" onclick="showMainMenu()">返回主選單</button>
+    </div>
+
+    <!-- Level 3 Intro -->
+    <div id="intro-2" class="intro-screen" style="display: none; opacity: 0;">
+        <div class="intro-title">📖 第二章：雙重對決</div>
+        <div class="intro-sub" style="font-size:13px; color:#94a3b8; margin-bottom:10px;">穿越分類之森後，你來到了雙重對決競技場。<br>在這裡，每筆交易都是一頭雙頭怪獸，<br>你需要用 <span style="color:var(--dr-text-bright);font-weight:900;">借 (Dr)</span> 和 <span style="color:var(--cr-text-bright);font-weight:900;">貸 (Cr)</span> 同時攻擊兩個弱點才能打敗牠！</div>
+        
+        <div class="rule-card rule-dr">
+            <div class="rule-header">🛡️ 資產 (Assets), 🔥 費用 (Expenses)<br>& 🛍️ 提用 (Drawings)</div>
+            <div class="rule-row"><span>⬆️ 增加 (Increase)</span> <span class="text-dr">借記 (Dr)</span></div>
+            <div class="rule-row"><span>⬇️ 減少 (Decrease)</span> <span class="text-cr">貸記 (Cr)</span></div>
+        </div>
+        <div class="rule-card rule-cr">
+            <div class="rule-header">⛓️ 負債 (Liabilities) , 👑 資本 (Capital)<br>& ✨ 收入 (Revenues)</div>
+            <div class="rule-row"><span>⬆️ 增加 (Increase)</span> <span class="text-cr">貸記 (Cr)</span></div>
+            <div class="rule-row"><span>⬇️ 減少 (Decrease)</span> <span class="text-dr">借記 (Dr)</span></div>
+        </div>
+        <button class="btn-start" onclick="showTeach(2)">📖 先看教學</button>
+        <button class="btn-start" onclick="startLevel2()" style="margin-top:8px;">⚡ 直接開始</button>
+        <button class="btn-home" style="margin-top: 15px; padding: 10px 20px; font-size: 16px;" onclick="showMainMenu()">返回主選單</button>
+    </div>
+
+    <!-- Level 1.5 Intro -->
+    <div id="intro-15" class="intro-screen" style="display: none; opacity: 0;">
+        <div class="intro-title">📖 第1.5章：借貸試煉</div>
+        <div class="intro-sub" style="font-size:13px; color:#94a3b8; margin-bottom:10px;">掌握分類後，現在要學習各類帳戶的增減歸向！<br>牢記 DEAD‑CLIC 口訣，判斷增加/減少該借還是該貸。</div>
+        <div class="rule-card rule-dr" style="padding:12px 15px; margin-bottom:10px;">
+            <div class="rule-header" style="margin-bottom:8px; font-size:15px;">📈 DEAD — 借記 (Dr) 增加</div>
+            <div class="rule-row" style="padding:6px 12px; font-size:14px;"><span class="cat-badge bg-asset" style="min-width:36px;font-size:11px;">資產</span> <span class="text-dr" style="font-size:15px;">借⬆️ 增 / 貸⬇️ 減</span></div>
+            <div class="rule-row" style="padding:6px 12px; font-size:14px;"><span class="cat-badge bg-expense" style="min-width:36px;font-size:11px;">費用</span> <span class="text-dr" style="font-size:15px;">借⬆️ 增 / 貸⬇️ 減</span></div>
+            <div class="rule-row" style="padding:6px 12px; font-size:14px;"><span class="cat-badge bg-drawings" style="min-width:36px;font-size:11px;">提用</span> <span class="text-dr" style="font-size:15px;">借⬆️ 增 / 貸⬇️ 減</span></div>
+        </div>
+        <div class="rule-card rule-cr" style="padding:12px 15px; margin-bottom:10px;">
+            <div class="rule-header" style="margin-bottom:8px; font-size:15px;">📈 CLIC — 貸記 (Cr) 增加</div>
+            <div class="rule-row" style="padding:6px 12px; font-size:14px;"><span class="cat-badge bg-liability" style="min-width:36px;font-size:11px;">負債</span> <span class="text-cr" style="font-size:15px;">借⬇️ 減 / 貸⬆️ 增</span></div>
+            <div class="rule-row" style="padding:6px 12px; font-size:14px;"><span class="cat-badge bg-equity" style="min-width:36px;font-size:11px;">資本</span> <span class="text-cr" style="font-size:15px;">借⬇️ 減 / 貸⬆️ 增</span></div>
+            <div class="rule-row" style="padding:6px 12px; font-size:14px;"><span class="cat-badge bg-revenue" style="min-width:36px;font-size:11px;">收入</span> <span class="text-cr" style="font-size:15px;">借⬇️ 減 / 貸⬆️ 增</span></div>
+        </div>
+        <button class="btn-start" onclick="showTeach(15)">📖 先看教學</button>
+        <button class="btn-start" onclick="startLevel15()" style="margin-top:8px;">⚔️ 開始試煉</button>
+        <button class="btn-home" style="margin-top: 15px; padding: 10px 20px; font-size: 16px;" onclick="showMainMenu()">返回主選單</button>
+    </div>
+
+    <!-- HUD -->
+    <div class="hud" id="main-hud">
+        <div class="stat-row">
+            <div class="stage-group">
+                <span class="stage-title" id="stage-display">第一關</span>
+                <span id="class-hud-display"></span>
+                <button class="btn-home" onclick="showMainMenu()">🏠 離開</button>
+            </div>
+            <span style="color:white; font-size:12px; font-weight:bold;">總分: <span id="total-score">0</span></span>
+        </div>
+        <div class="stat-row" style="margin-top: 5px;">
+            <span class="stat-label">生命 (HP)</span>
+            <div class="bar-bg"><div id="hp-bar"></div></div>
+            <span class="stat-label" style="text-align:right" id="hp-text">5/5</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">經驗 (EXP)</span>
+            <div class="bar-bg"><div id="exp-bar"></div></div>
+            <span class="stat-label" style="text-align:right" id="exp-text">0/100</span>
+        </div>
+    </div>
+
+    <!-- 戰鬥區域 -->
+    <div id="battle-arena">
+        
+        <!-- Level 1 內容 -->
+        <div id="l1-content">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <div class="monster-sprite" id="m-sprite">👾</div>
+                <div class="monster-name-tag">
+                    <div id="m-name">現金 (Cash)</div>
+                </div>
+            </div>
+            <button onclick="showTeach(1)" style="position:absolute; top:5px; right:5px; background:none; border:none; font-size:18px; cursor:pointer; color:#94a3b8; padding:4px;" title="教學">❓</button>
+        </div>
+
+        <!-- Level 1.5 內容 -->
+        <div id="l15-content" style="display:none; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:8px; position:relative;">
+            <button onclick="showTeach(15)" style="position:absolute; top:5px; right:5px; background:none; border:none; font-size:18px; cursor:pointer; color:#94a3b8; padding:4px;" title="教學">❓</button>
+            <div class="monster-sprite" id="l15-sprite" style="font-size:80px;">💰👾</div>
+            <div class="monster-name-tag" id="l15-m-name" style="font-size:22px;">現金獸</div>
+            <div id="l15-info" style="background:rgba(0,0,0,0.6); border:1px solid #475569; border-radius:10px; padding:6px 18px; font-weight:800; font-size:14px; color:#94a3b8;">
+                <span id="l15-account">現金 (Cash)</span> · <span id="l15-cat-badge" style="color:var(--c-asset);">資產</span>
+            </div>
+            <div id="l15-prompt" style="background:rgba(255,255,255,0.95); padding:12px 24px; border-radius:30px; font-weight:900; font-size:20px; border:3px solid #cbd5e1; color:#0f172a; text-align:center; box-shadow:0 5px 15px rgba(0,0,0,0.3);">
+                <span id="l15-change-text" style="color:#10b981;">⬆️ 增加</span> 該記？
+            </div>
+        </div>
+
+        <!-- Level 2 內容 -->
+        <div id="l2-content">
+            <button onclick="showTeach(2)" style="position:absolute; top:5px; right:5px; background:none; border:none; font-size:18px; cursor:pointer; color:#94a3b8; padding:4px; z-index:10;" title="教學">❓</button>
+            <div id="scenario-card" style="display: none;">
+                <div class="scenario-text" id="q-main">公司以現金購入新電腦</div>
+            </div>
+            <div id="l2-monster-row" style="display:none; align-items:center; justify-content:center; gap:10px; margin:4px 0; flex-shrink:0;">
+                <span id="l2-m-sprite" style="font-size:48px; filter:drop-shadow(0 5px 8px rgba(0,0,0,0.5));">👾</span>
+                <span id="l2-m-name" style="color:white; font-weight:900; font-size:14px; background:#1e293b; padding:5px 14px 6px; border-radius:20px; border:2px solid #475569;">交易怪獸</span>
+            </div>
+            <div id="duel-stage">
+                <!-- T-Account 1 -->
+                <div class="taccount" id="tacc-0">
+                    <div class="tacc-title" id="tacc-title-0">---</div>
+                    <div class="tacc-body">
+                        <div class="tacc-side tacc-dr" id="tacc-dr-side-0" onclick="toggleSide(0,'Dr')">
+                            <div class="tacc-side-inner">
+                                <span class="tacc-label">借 Dr</span>
+                                <span class="tacc-arrow" id="tacc-arrow-dr-0"></span>
+                                <span class="tacc-desc" id="tacc-desc-dr-0"></span>
+                            </div>
+                        </div>
+                        <div class="tacc-divider"></div>
+                        <div class="tacc-side tacc-cr" id="tacc-cr-side-0" onclick="toggleSide(0,'Cr')">
+                            <div class="tacc-side-inner">
+                                <span class="tacc-label">貸 Cr</span>
+                                <span class="tacc-arrow" id="tacc-arrow-cr-0"></span>
+                                <span class="tacc-desc" id="tacc-desc-cr-0"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- T-Account 2 -->
+                <div class="taccount" id="tacc-1">
+                    <div class="tacc-title" id="tacc-title-1">---</div>
+                    <div class="tacc-body">
+                        <div class="tacc-side tacc-dr" id="tacc-dr-side-1" onclick="toggleSide(1,'Dr')">
+                            <div class="tacc-side-inner">
+                                <span class="tacc-label">借 Dr</span>
+                                <span class="tacc-arrow" id="tacc-arrow-dr-1"></span>
+                                <span class="tacc-desc" id="tacc-desc-dr-1"></span>
+                            </div>
+                        </div>
+                        <div class="tacc-divider"></div>
+                        <div class="tacc-side tacc-cr" id="tacc-cr-side-1" onclick="toggleSide(1,'Cr')">
+                            <div class="tacc-side-inner">
+                                <span class="tacc-label">貸 Cr</span>
+                                <span class="tacc-arrow" id="tacc-arrow-cr-1"></span>
+                                <span class="tacc-desc" id="tacc-desc-cr-1"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level 3 內容 -->
+        <div id="l3-content" style="display:none; flex-direction:column; align-items:center; flex:1; padding:5px 8px; gap:4px;">
+            <div style="display:flex; align-items:center; gap:10px; margin:2px 0; flex-shrink:0;">
+                <span id="l3-boss-sprite" style="font-size:48px; filter:drop-shadow(0 5px 8px rgba(0,0,0,0.5));">👹</span>
+                <span id="l3-boss-name" style="color:white; font-weight:900; font-size:15px; background:#1e293b; padding:5px 16px; border-radius:20px; border:2px solid #7c3aed;">試算魔王</span>
+                <button onclick="showTeach(3)" style="background:none; border:none; font-size:20px; cursor:pointer; color:#94a3b8; padding:4px;" title="教學">❓</button>
+            </div>
+            <div id="tb-table" style="width:100%; max-width:420px; background:rgba(15,23,42,0.9); border:2px solid #475569; border-radius:10px; overflow:hidden; flex-shrink:0;">
+                <div style="display:flex; background:#1e293b; color:#94a3b8; font-weight:900; font-size:11px; border-bottom:2px solid #475569;">
+                    <span style="flex:1.5; padding:5px 8px;">帳戶</span>
+                    <span style="flex:1; text-align:right; padding:5px 10px; border-left:1px solid #475569;">借 Dr ($)</span>
+                    <span style="flex:1; text-align:right; padding:5px 10px; border-left:1px solid #475569;">貸 Cr ($)</span>
+                </div>
+                <div id="tb-rows"></div>
+                <div id="tb-totals" style="display:none; border-top:2px solid #475569; background:#1e293b; font-weight:900; font-size:12px;">
+                    <div style="display:flex;">
+                        <span style="flex:1.5; padding:5px 8px; color:white;">合計 Total</span>
+                        <span id="tb-total-dr" style="flex:1; text-align:right; padding:5px 10px; border-left:1px solid #475569; color:var(--dr-text-bright);">$0</span>
+                        <span id="tb-total-cr" style="flex:1; text-align:right; padding:5px 10px; border-left:1px solid #475569; color:var(--cr-text-bright);">$0</span>
+                    </div>
+                </div>
+            </div>
+            <div id="l3-status" style="color:#94a3b8; font-size:11px; font-weight:700; text-align:center; flex-shrink:0;">點擊帳戶金額放到正確的借／貸欄位</div>
+        </div>
+    </div>
+
+    <!-- 提示對話框 -->
+    <div id="dialogue-box"><span id="dialogue-text">歡迎來到會計大冒險！</span></div>
+
+    <!-- 菜單區域 -->
+    <div id="menus">
+        <!-- 第一關菜單 -->
+        <div id="menu-l1">
+            <button class="btn-magic btn-asset" onclick="attackL1('Asset')">🛡️ 資產 Asset</button>
+            <button class="btn-magic btn-liability" onclick="attackL1('Liability')">⛓️ 負債 Liability</button>
+            <button class="btn-magic btn-equity" onclick="attackL1('Capital')">👑 資本 Capital</button>
+            <button class="btn-magic btn-drawings" onclick="attackL1('Drawings')">🛍️ 提用 Drawings</button>
+            <button class="btn-magic btn-revenue" onclick="attackL1('Revenue')">✨ 收入 Revenue</button>
+            <button class="btn-magic btn-expense" onclick="attackL1('Expense')">🔥 費用 Expense</button>
+        </div>
+
+        <!-- Level 1.5 菜單 -->
+        <div id="menu-l15" style="display:none; flex-direction:column; gap:15px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+                <button class="btn-magic" style="background:var(--dr-color); box-shadow:0 5px 0 var(--dr-dark); font-size:22px;" onclick="answerL15('Dr')">借 Dr<br><span style="font-size:13px;font-weight:400;">DEBIT</span></button>
+                <button class="btn-magic" style="background:var(--cr-color); box-shadow:0 5px 0 var(--cr-dark); font-size:22px;" onclick="answerL15('Cr')">貸 Cr<br><span style="font-size:13px;font-weight:400;">CREDIT</span></button>
+            </div>
+        </div>
+
+        <!-- 第二關菜單 -->
+        <div id="menu-l2">
+            <div class="acc-row">
+                <div class="acc-name" id="acc1-name">設備 (Equipment)</div>
+                <div class="toggle-group">
+                    <button class="btn-toggle" id="btn-dr-0" onclick="toggleSide(0, 'Dr')">借 (DR)</button>
+                    <button class="btn-toggle" id="btn-cr-0" onclick="toggleSide(0, 'Cr')">貸 (CR)</button>
+                </div>
+            </div>
+            <div class="acc-row">
+                <div class="acc-name" id="acc2-name">現金 (Cash)</div>
+                <div class="toggle-group">
+                    <button class="btn-toggle" id="btn-dr-1" onclick="toggleSide(1, 'Dr')">借 (DR)</button>
+                    <button class="btn-toggle" id="btn-cr-1" onclick="toggleSide(1, 'Cr')">貸 (CR)</button>
+                </div>
+            </div>
+            <button class="btn-cast" id="btn-cast" onclick="castDoubleEntry()">⚡ 發動雙重魔法</button>
+        </div>
+
+        <!-- Level 3 菜單 -->
+        <div id="menu-l3" style="display:none; flex-direction:column; gap:10px;">
+            <button class="btn-cast" id="btn-settle" onclick="settleL3()">⚖️ 結算試算表</button>
+        </div>
+    </div>
+    </div>
+
+    <!-- Teaching Modal -->
+    <div id="teach-overlay">
+        <div id="teach-box">
+            <div id="teach-content">
+                <!-- Dynamic content filled by JS -->
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- 題庫資料 ---
+    const monstersL1 = [
+        { eng: "Cash", chi: "現金", category: "Asset", sprite: "💰👾", mName: "現金獸" },
+        { eng: "Bank", chi: "銀行存款", category: "Asset", sprite: "🏦💧", mName: "存款靈" },
+        { eng: "Trade Receivables", chi: "應收貨款", category: "Asset", sprite: "🤝🦅", mName: "收款鷹" },
+        { eng: "Inventory", chi: "存貨", category: "Asset", sprite: "📦👻", mName: "存貨妖" },
+        { eng: "Prepayments", chi: "預付費用", category: "Asset", sprite: "🎫🦄", mName: "預付獸" },
+        { eng: "Fixtures and Fittings", chi: "裝置及設備", category: "Asset", sprite: "🪑👾", mName: "設備魔" },
+        { eng: "Premises", chi: "樓宇", category: "Asset", sprite: "🏢👾", mName: "樓宇怪" },
+        { eng: "Motor Vehicles", chi: "汽車", category: "Asset", sprite: "🚗💨", mName: "汽車精" },
+        
+        { eng: "Trade Payables", chi: "應付貨款", category: "Liability", sprite: "🧾👹", mName: "應付鬼" },
+        { eng: "Bank Loan", chi: "銀行貸款", category: "Liability", sprite: "🏦🧟", mName: "貸款殭屍" },
+        { eng: "Mortgage Loan", chi: "按揭貸款", category: "Liability", sprite: "🏠⛓️", mName: "按揭怪" },
+        { eng: "Accruals", chi: "應計費用", category: "Liability", sprite: "⏳🦇", mName: "應計蝠" },
+        { eng: "Bank Overdraft", chi: "銀行透支", category: "Liability", sprite: "💳🧛", mName: "透支鬼" },
+        
+        { eng: "Capital", chi: "資本", category: "Capital", sprite: "👑🐉", mName: "資本龍" },
+        { eng: "Drawings", chi: "提用", category: "Drawings", sprite: "🛍️💨", mName: "提用妖" },
+        
+        { eng: "Sales", chi: "銷貨", category: "Revenue", sprite: "📈✨", mName: "銷貨龍" },
+        { eng: "Rent Received", chi: "租金收益", category: "Revenue", sprite: "🏢💰", mName: "租金精" },
+        { eng: "Discounts Received", chi: "購貨折扣", category: "Revenue", sprite: "✂️👼", mName: "折扣天使" },
+        { eng: "Commission Received", chi: "佣金收益", category: "Revenue", sprite: "🤝💰", mName: "佣金靈" },
+        { eng: "Interest Received", chi: "利息收益", category: "Revenue", sprite: "🏦✨", mName: "利息仙" },
+        { eng: "Returns Inwards", chi: "銷貨退回", category: "Revenue", sprite: "🔙📦", mName: "退貨靈", contra: true },
+        
+        { eng: "Purchases", chi: "購貨", category: "Expense", sprite: "🛒🔥", mName: "購貨火龍" },
+        { eng: "Salaries", chi: "薪金", category: "Expense", sprite: "👨‍💼🧛", mName: "薪金鬼" },
+        { eng: "Rent", chi: "租金", category: "Expense", sprite: "🏠🦇", mName: "租金蝠" },
+        { eng: "Discounts Allowed", chi: "銷貨折扣", category: "Expense", sprite: "💸✂️", mName: "折扣妖" },
+        { eng: "Carriage Inwards", chi: "購貨運費", category: "Expense", sprite: "🚚📦", mName: "運費獸" },
+        { eng: "Carriage Outwards", chi: "銷貨運費", category: "Expense", sprite: "🚚💨", mName: "運費魔" },
+        { eng: "Insurance", chi: "保險費", category: "Expense", sprite: "🛡️🔥", mName: "保險火怪" },
+        { eng: "Bad Debts", chi: "呆帳", category: "Expense", sprite: "💸💀", mName: "呆帳骷髏" },
+        { eng: "Returns Outwards", chi: "購貨退出", category: "Expense", sprite: "↩️📦", mName: "退貨魔", contra: true }
+    ];
+
+    const questionsL2 = [
+        { main: "收到客人以現金還款", sprite: "🤝", name: "回款獸", accs: [ {name: "現金 (Cash)", ans: "Dr", cat: "Asset"}, {name: "應收貨款 (Trade Receivables)", ans: "Cr", cat: "Asset"} ], exp: "現金 (Cash) 作為資產增加記 Dr，應收貨款 (Trade Receivables) 作為資產減少記 Cr。" },
+        { main: "以支票支付辦公室租金", sprite: "🏢", name: "租金怪", accs: [ {name: "租金及差餉 (Rent and Rates)", ans: "Dr", cat: "Expense"}, {name: "銀行存款 (Bank)", ans: "Cr", cat: "Asset"} ], exp: "租金及差餉 (Rent and Rates) 作為費用增加記 Dr，銀行存款 (Bank) 作為資產減少記 Cr。" },
+        { main: "賒購一批存貨", sprite: "📦", name: "購貨龍", accs: [ {name: "購貨 (Purchases)", ans: "Dr", cat: "Expense"}, {name: "應付貨款 (Trade Payables)", ans: "Cr", cat: "Liability"} ], exp: "購貨 (Purchases) 作為費用增加記 Dr，應付貨款 (Trade Payables) 作為負債增加記 Cr。" },
+        { main: "向銀行借入長期貸款並存入銀行", sprite: "🏦", name: "貸款獸", accs: [ {name: "銀行存款 (Bank)", ans: "Dr", cat: "Asset"}, {name: "銀行貸款 (Bank Loan)", ans: "Cr", cat: "Liability"} ], exp: "銀行存款 (Bank) 作為資產增加記 Dr，銀行貸款 (Bank Loan) 作為負債增加記 Cr。" },
+        { main: "以現金償還供應商欠款", sprite: "💸", name: "還款魔", accs: [ {name: "應付貨款 (Trade Payables)", ans: "Dr", cat: "Liability"}, {name: "現金 (Cash)", ans: "Cr", cat: "Asset"} ], exp: "應付貨款 (Trade Payables) 作為負債減少記 Dr，現金 (Cash) 作為資產減少記 Cr。" },
+        { main: "老闆注資現金入公司", sprite: "👑", name: "注資靈", accs: [ {name: "現金 (Cash)", ans: "Dr", cat: "Asset"}, {name: "資本 (Capital)", ans: "Cr", cat: "Capital"} ], exp: "現金 (Cash) 作為資產增加記 Dr，資本 (Capital) 增加記 Cr。" },
+        { main: "老闆提取貨物自用", sprite: "🛍️", name: "提用妖", accs: [ {name: "提用 (Drawings)", ans: "Dr", cat: "Drawings"}, {name: "購貨 (Purchases)", ans: "Cr", cat: "Expense"} ], exp: "提用 (Drawings) 作為資本減項增加記 Dr，購貨 (Purchases) 作為費用減少記 Cr。" },
+        { main: "退回損壞的存貨給供應商", sprite: "↩️", name: "退貨魔", accs: [ {name: "應付貨款 (Trade Payables)", ans: "Dr", cat: "Liability"}, {name: "購貨退出 (Returns Outwards)", ans: "Cr", cat: "Expense", contra: true} ], exp: "應付貨款 (Trade Payables) 作為負債減少記 Dr，購貨退出 (Returns Outwards) 作為費用減項增加記 Cr。" },
+        { main: "給予客人提早還款折扣", sprite: "✂️", name: "折扣精", accs: [ {name: "銷貨折扣 (Discounts Allowed)", ans: "Dr", cat: "Expense"}, {name: "應收貨款 (Trade Receivables)", ans: "Cr", cat: "Asset"} ], exp: "銷貨折扣 (Discounts Allowed) 作為費用增加記 Dr，應收貨款 (Trade Receivables) 作為資產減少記 Cr。" },
+        { main: "客戶退回有瑕疵的貨物", sprite: "🔙", name: "退貨靈", accs: [ {name: "銷貨退回 (Returns Inwards)", ans: "Dr", cat: "Revenue", contra: true}, {name: "應收貨款 (Trade Receivables)", ans: "Cr", cat: "Asset"} ], exp: "銷貨退回 (Returns Inwards) 作為收入減項增加記 Dr，應收貨款 (Trade Receivables) 作為資產減少記 Cr。" },
+        { main: "提早付款給供應商獲得折扣", sprite: "💰", name: "折扣獸", accs: [ {name: "應付貨款 (Trade Payables)", ans: "Dr", cat: "Liability"}, {name: "購貨折扣 (Discounts Received)", ans: "Cr", cat: "Revenue"} ], exp: "應付貨款 (Trade Payables) 作為負債減少記 Dr，購貨折扣 (Discounts Received) 作為收入增加記 Cr。" },
+        { main: "以支票償還銀行貸款", sprite: "🏛️", name: "償貸魔", accs: [ {name: "銀行貸款 (Bank Loan)", ans: "Dr", cat: "Liability"}, {name: "銀行存款 (Bank)", ans: "Cr", cat: "Asset"} ], exp: "銀行貸款 (Bank Loan) 作為負債減少記 Dr，銀行存款 (Bank) 作為資產減少記 Cr。" }
+    ];
+
+    // --- 全局狀態 ---
+    let player = { level: 1, maxHp: 5, hp: 5, exp: 0, maxExp: 100, score: 0 };
+    let currentStage = 0; // 0 = Menu, 1 = L1, 2 = L2
+    let isAnimating = false;
+    let typeInterval = null;
+    let targetLevelAfterClass = 1;
+
+    const charClasses = {
+        warrior: { id:'warrior', name:'資產戰士', icon:'🛡️', bonusHp:2, bonusExp: c => c==='Asset'?0.5:0, wrongAvoid:0, doubleExp:0, startExp:0, allBonus:0 },
+        mage:    { id:'mage',    name:'收入法師', icon:'✨', bonusHp:0, bonusExp: c => c==='Revenue'?0.5:0, wrongAvoid:0, doubleExp:0.2, startExp:0, allBonus:0 },
+        knight:  { id:'knight',  name:'費用騎士', icon:'🔥', bonusHp:0, bonusExp: c => c==='Expense'?0.5:0, wrongAvoid:0.5, doubleExp:0, startExp:0, allBonus:0 },
+        sage:    { id:'sage',    name:'資本賢者', icon:'👑', bonusHp:0, bonusExp: c => 0, wrongAvoid:0, doubleExp:0, startExp:30, allBonus:0.2 }
+    };
+
+    // --- DOM Elements ---
+    const els = {
+        mainMenu: document.getElementById("main-menu"), classSelect: document.getElementById("class-select"), intro1: document.getElementById("intro-1"), intro2: document.getElementById("intro-2"),
+        mainHud: document.getElementById("main-hud"), battleArena: document.getElementById("battle-arena"), menus: document.getElementById("menus"), dialogueBox: document.getElementById("dialogue-box"),
+        dialogue: document.getElementById("dialogue-text"), gameContainer: document.getElementById("game-container"), arena: document.getElementById("battle-arena"),
+        hpBar: document.getElementById("hp-bar"), expBar: document.getElementById("exp-bar"), hpText: document.getElementById("hp-text"), expText: document.getElementById("exp-text"),
+        totalScore: document.getElementById("total-score"), stageDisplay: document.getElementById("stage-display"), classHud: document.getElementById("class-hud-display"),
+        l1Content: document.getElementById("l1-content"), mSprite: document.getElementById("m-sprite"), mName: document.getElementById("m-name"), menuL1: document.getElementById("menu-l1"),
+        l2Content: document.getElementById("l2-content"), card: document.getElementById("scenario-card"), qMain: document.getElementById("q-main"), menuL2: document.getElementById("menu-l2"),
+        accNames: [document.getElementById("acc1-name"), document.getElementById("acc2-name")], btnsDr: [document.getElementById("btn-dr-0"), document.getElementById("btn-dr-1")], btnsCr: [document.getElementById("btn-cr-0"), document.getElementById("btn-cr-1")], btnCast: document.getElementById("btn-cast"),
+        taccTitles: [document.getElementById("tacc-title-0"), document.getElementById("tacc-title-1")],
+        taccSideEls: [
+            { dr: document.getElementById("tacc-dr-side-0"), cr: document.getElementById("tacc-cr-side-0") },
+            { dr: document.getElementById("tacc-dr-side-1"), cr: document.getElementById("tacc-cr-side-1") }
+        ],
+        taccArrowEls: [
+            { dr: document.getElementById("tacc-arrow-dr-0"), cr: document.getElementById("tacc-arrow-cr-0") },
+            { dr: document.getElementById("tacc-arrow-dr-1"), cr: document.getElementById("tacc-arrow-cr-1") }
+        ],
+        taccDescEls: [
+            { dr: document.getElementById("tacc-desc-dr-0"), cr: document.getElementById("tacc-desc-cr-0") },
+            { dr: document.getElementById("tacc-desc-dr-1"), cr: document.getElementById("tacc-desc-cr-1") }
+        ],
+        taccEls: [document.getElementById("tacc-0"), document.getElementById("tacc-1")],
+        l2mSprite: document.getElementById("l2-m-sprite"), l2mName: document.getElementById("l2-m-name"), l2mRow: document.getElementById("l2-monster-row"),
+        l15Content: document.getElementById("l15-content"), l15Sprite: document.getElementById("l15-sprite"), l15MName: document.getElementById("l15-m-name"), l15Account: document.getElementById("l15-account"), l15CatBadge: document.getElementById("l15-cat-badge"), l15ChangeText: document.getElementById("l15-change-text"), l15Prompt: document.getElementById("l15-prompt"), menuL15: document.getElementById("menu-l15"), intro15: document.getElementById("intro-15"),
+        l3Content: document.getElementById("l3-content"), l3BossSprite: document.getElementById("l3-boss-sprite"), l3BossName: document.getElementById("l3-boss-name"), l3Status: document.getElementById("l3-status"), tbRows: document.getElementById("tb-rows"), tbTotals: document.getElementById("tb-totals"), tbTotalDr: document.getElementById("tb-total-dr"), tbTotalCr: document.getElementById("tb-total-cr"), menuL3: document.getElementById("menu-l3"), btnSettle: document.getElementById("btn-settle"), intro3: document.getElementById("intro-3"),
+        teachOverlay: document.getElementById("teach-overlay")
+    };
+
+    window.showClassSelect = function(level) {
+        targetLevelAfterClass = level;
+        els.mainMenu.style.display = "none";
+        els.classSelect.style.display = "flex";
+        setTimeout(() => els.classSelect.style.opacity = "1", 50);
+    }
+
+    window.selectClass = function(classId) {
+        player.charClass = classId;
+        document.querySelectorAll('.class-card').forEach(c => c.classList.remove('selected'));
+        document.getElementById('class-'+classId).classList.add('selected');
+        setTimeout(() => {
+            els.classSelect.style.opacity = "0";
+            setTimeout(() => {
+                els.classSelect.style.display = "none";
+                if (targetLevelAfterClass === 1) prepareLevel1();
+                else if (targetLevelAfterClass === 15) prepareLevel15();
+                else if (targetLevelAfterClass === 2) prepareLevel2();
+                else prepareLevel3();
+            }, 200);
+        }, 300);
+    }
+
+    window.showMainMenu = function() {
+        currentStage = 0; isAnimating = false;
+        els.mainHud.style.display = "none";
+        els.battleArena.style.display = "none";
+        els.menus.style.display = "none";
+        els.dialogueBox.style.display = "none";
+        els.intro1.style.display = "none";
+        els.intro2.style.display = "none";
+        els.intro15.style.display = "none";
+        els.intro3.style.display = "none";
+        els.classSelect.style.display = "none";
+        hideTeach();
+        player.charClass = null;
+        els.mainMenu.style.display = "flex";
+        els.mainMenu.style.opacity = "1";
+    }
+
+    function resetPlayer() {
+        var cls = player ? player.charClass : null;
+        player = { level: 1, maxHp: 5, hp: 5, exp: 0, maxExp: 100, score: 0, charClass: cls };
+        updateHUD();
+    }
+
+    function applyClassBonuses() {
+        var cls = charClasses[player.charClass];
+        if (!cls) return;
+        if (cls.bonusHp) { player.maxHp += cls.bonusHp; player.hp += cls.bonusHp; }
+        if (cls.startExp) { player.exp = cls.startExp; }
+        updateHUD();
+    }
+
+    function calcExpGain(base, category) {
+        var cls = charClasses[player.charClass];
+        if (!cls) return base;
+        var bonus = base * (cls.bonusExp(category) + cls.allBonus);
+        var total = base + Math.round(bonus);
+        if (Math.random() < cls.doubleExp) total *= 2;
+        return total;
+    }
+
+    // ==========================================
+    // ============ 第一關 (Level 1) ============
+    // ==========================================
+    window.prepareLevel1 = function() {
+        els.mainMenu.style.display = "none";
+        els.intro1.style.display = "flex";
+        setTimeout(() => els.intro1.style.opacity = "1", 50);
+    }
+
+    window.startLevel1 = function() {
+        currentStage = 1; resetPlayer(); applyClassBonuses();
+        els.intro1.style.opacity = "0";
+        setTimeout(() => { 
+            els.intro1.style.display = "none"; 
+            
+            els.mainHud.style.display = "block";
+            els.battleArena.style.display = "flex";
+            els.menus.style.display = "block";
+            els.dialogueBox.style.display = "block";
+            
+            els.l1Content.style.display = "flex";
+            els.menuL1.style.display = "grid";
+            els.l2Content.style.display = "none";
+            els.menuL2.style.display = "none";
+            
+            spawnL1Monster(); 
+        }, 300);
+    }
+
+    // ==========================================
+    // ============ 第二關 (Level 2) ============
+    // ==========================================
+    window.prepareLevel2 = function() {
+        els.mainMenu.style.display = "none";
+        els.intro2.style.display = "flex";
+        setTimeout(() => els.intro2.style.opacity = "1", 50);
+    }
+
+    window.startLevel2 = function() {
+        currentStage = 2; resetPlayer(); applyClassBonuses();
+        els.intro2.style.opacity = "0";
+        setTimeout(() => { 
+            els.intro2.style.display = "none";
+            
+            els.mainHud.style.display = "block";
+            els.battleArena.style.display = "flex";
+            els.menus.style.display = "block";
+            els.dialogueBox.style.display = "block";
+            
+            els.l1Content.style.display = "none";
+            els.menuL1.style.display = "none";
+            els.l2Content.style.display = "flex";
+            els.menuL2.style.display = "flex";
+            
+            spawnL2Question(); 
+        }, 300);
+    }
+
+    // --- 通用功能 ---
+    function updateHUD() {
+        els.hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+        els.hpText.innerText = `${player.hp}/${player.maxHp}`;
+        els.expBar.style.width = `${Math.min(100, (player.exp / player.maxExp) * 100)}%`;
+        els.expText.innerText = `${player.exp}/${player.maxExp}`;
+        els.totalScore.innerText = player.score;
+        els.stageDisplay.innerText = currentStage === 1 ? "第一關" : currentStage === 15 ? "第1.5關" : currentStage === 2 ? "第二關" : "第三關";
+        var cls = charClasses[player.charClass];
+        els.classHud.innerText = cls ? `${cls.icon} ${cls.name}` : '';
+    }
+
+    function typeWriter(text, callback) {
+        clearInterval(typeInterval); els.dialogue.innerHTML = ""; let i = 0;
+        typeInterval = setInterval(() => {
+            els.dialogue.innerHTML += text.charAt(i); i++;
+            if (i >= text.length) { clearInterval(typeInterval); if (callback) callback(); }
+        }, 20);
+    }
+
+    function showPopup(text) {
+        const popup = document.createElement("div"); popup.className = `dmg-text`; popup.innerText = text;
+        popup.style.top = "40%"; popup.style.left = "50%"; popup.style.transform = "translateX(-50%)";
+        els.arena.appendChild(popup); setTimeout(() => popup.remove(), 1000);
+    }
+
+    function checkLevelUp(callback) {
+        if (player.exp >= player.maxExp) {
+            player.level++; player.exp -= player.maxExp; player.maxExp = Math.floor(player.maxExp * 1.5);
+            player.maxHp += 1; player.hp = player.maxHp; updateHUD();
+            els.dialogue.innerText = `🌟 LEVEL UP！\n升級為 Lv.${player.level}！魔力全滿！`;
+            setTimeout(callback, 1200);
+        } else { callback(); }
+    }
+
+    function gameOver() {
+        els.l1Content.style.display = "none"; els.l2Content.style.display = "none"; els.menus.style.display = "none";
+        els.dialogue.innerHTML = `💀 能量耗盡，破產倒閉。<br>最終得分: <span style="color:#fbbf24">${player.score}</span><br><br><button class="btn-home" style="padding: 10px 20px; font-size: 16px;" onclick="showMainMenu()">返回主選單</button>`;
+    }
+
+    // --- 第一關邏輯 ---
+    let currentL1Monster = null;
+
+    function spawnL1Monster() {
+        if (player.hp <= 0) return;
+        isAnimating = false;
+        
+        els.l1Content.classList.remove("anim-die-monster");
+        els.l1Content.classList.add("monster-idle");
+        
+        currentL1Monster = monstersL1[Math.floor(Math.random() * monstersL1.length)];
+        els.mSprite.innerText = currentL1Monster.sprite;
+        els.mName.innerText = currentL1Monster.mName + ' · ' + currentL1Monster.chi + ' (' + currentL1Monster.eng + ')';
+        
+        els.menuL1.querySelectorAll('.btn-magic').forEach(b => b.disabled = false);
+        els.dialogue.innerText = `⚔️ ${currentL1Monster.mName} 出現了！請選擇 ${currentL1Monster.chi} 的所屬類別。`;
+    }
+
+    window.attackL1 = function(selectedCategory) {
+        if (isAnimating || player.hp <= 0) return;
+        isAnimating = true;
+        els.menuL1.querySelectorAll('.btn-magic').forEach(b => b.disabled = true);
+
+        if (selectedCategory === currentL1Monster.category) {
+            let expGain = calcExpGain(20, currentL1Monster.category); player.exp += expGain; player.score += 50;
+            showPopup(`+${expGain} EXP`); updateHUD();
+
+            els.l1Content.classList.remove("monster-idle"); els.l1Content.classList.add("anim-die-monster");
+            els.dialogue.innerText = `✨ 正確！淨化成功！`;
+            
+            checkLevelUp(() => setTimeout(spawnL1Monster, 600));
+        } else {
+            var cls = charClasses[player.charClass];
+            var shouldLoseHP = !cls || Math.random() >= cls.wrongAvoid;
+            if (shouldLoseHP) { player.hp -= 1; }
+            updateHUD();
+            els.gameContainer.classList.add("anim-shake");
+            setTimeout(() => els.gameContainer.classList.remove("anim-shake"), 400);
+
+            els.dialogue.innerText = `💥 錯誤！${currentL1Monster.chi} 應該是 [ ${currentL1Monster.category} ]！`;
+            if (player.hp <= 0) { setTimeout(gameOver, 1000); } 
+            else { setTimeout(spawnL1Monster, 2000); }
+        }
+    }
+
+    // --- 第1.5關邏輯 ---
+    let currentL15 = null;
+
+    window.prepareLevel15 = function() {
+        els.mainMenu.style.display = "none";
+        els.intro15.style.display = "flex";
+        setTimeout(() => els.intro15.style.opacity = "1", 50);
+    }
+
+    window.startLevel15 = function() {
+        currentStage = 15; resetPlayer(); applyClassBonuses();
+        els.intro15.style.opacity = "0";
+        setTimeout(() => { 
+            els.intro15.style.display = "none";
+            els.mainHud.style.display = "block";
+            els.battleArena.style.display = "flex";
+            els.menus.style.display = "block";
+            els.dialogueBox.style.display = "block";
+            els.l1Content.style.display = "none";
+            els.menuL1.style.display = "none";
+            els.l2Content.style.display = "none";
+            els.menuL2.style.display = "none";
+            els.l15Content.style.display = "flex";
+            els.menuL15.style.display = "flex";
+            spawnL15Question();
+        }, 300);
+    }
+
+    function getDrCrForCategory(cat, isIncrease) {
+        var dead = ['Drawings','Expense','Asset'];
+        var isDead = dead.includes(cat);
+        if (isIncrease) return isDead ? 'Dr' : 'Cr';
+        else return isDead ? 'Cr' : 'Dr';
+    }
+
+    function spawnL15Question() {
+        if (player.hp <= 0) return;
+        isAnimating = false;
+        var m = monstersL1[Math.floor(Math.random() * monstersL1.length)];
+        var isInc = Math.random() < 0.5;
+        currentL15 = { monster: m, isIncrease: isInc, correct: getDrCrForCategory(m.category, isInc) };
+        
+        els.l15Sprite.innerText = m.sprite;
+        els.l15MName.innerText = m.mName;
+        els.l15Account.innerText = m.chi + ' (' + m.eng + ')';
+        
+        var catColors = { Asset:'var(--c-asset)', Expense:'var(--c-expense)', Drawings:'var(--c-drawings)', Liability:'var(--c-liability)', Capital:'var(--c-equity)', Revenue:'var(--c-revenue)' };
+        var catNames = { Asset:'資產', Expense:'費用', Liability:'負債', Capital:'資本', Drawings:'提用', Revenue:'收入' };
+        els.l15CatBadge.style.color = catColors[m.category] || '#3b82f6';
+        els.l15CatBadge.innerText = catNames[m.category] || m.category;
+        
+        els.l15ChangeText.innerHTML = isInc ? '<span style="color:#10b981;">⬆️ 增加</span>' : '<span style="color:#ef4444;">⬇️ 減少</span>';
+        
+        els.menuL15.querySelectorAll('.btn-magic').forEach(b => b.disabled = false);
+        els.dialogue.innerText = `⚔️ ${m.mName} 出現了！${m.chi} 作為 ${catNames[m.category] || m.category}，${isInc ? '增加' : '減少'} 該記 借 (Dr) 還是 貸 (Cr)？`;
+    }
+
+    window.answerL15 = function(side) {
+        if (isAnimating || player.hp <= 0) return;
+        isAnimating = true;
+        els.menuL15.querySelectorAll('.btn-magic').forEach(b => b.disabled = true);
+
+        if (side === currentL15.correct) {
+            var expGain = calcExpGain(15, currentL15.monster.category); player.exp += expGain; player.score += 30;
+            showPopup(`+${expGain} EXP`); updateHUD();
+            els.l15Content.classList.add("anim-die-monster");
+            setTimeout(() => { els.l15Content.classList.remove("anim-die-monster"); }, 600);
+            els.dialogue.innerText = `✨ 正確！${currentL15.monster.chi} ${currentL15.isIncrease ? '增加' : '減少'} → 記${side === 'Dr' ? '借' : '貸'} (${side})`;
+            checkLevelUp(() => setTimeout(spawnL15Question, 800));
+        } else {
+            var cls = charClasses[player.charClass];
+            var shouldLose = !cls || Math.random() >= cls.wrongAvoid;
+            if (shouldLose) { player.hp -= 1; }
+            updateHUD();
+            els.gameContainer.classList.add("anim-shake");
+            setTimeout(() => els.gameContainer.classList.remove("anim-shake"), 400);
+            els.dialogue.innerText = `💥 錯誤！${currentL15.monster.chi} ${currentL15.isIncrease ? '增加' : '減少'} 應記${currentL15.correct === 'Dr' ? '借' : '貸'} (${currentL15.correct})！`;
+            if (player.hp <= 0) setTimeout(gameOver, 1000);
+            else setTimeout(() => { isAnimating = false; els.menuL15.querySelectorAll('.btn-magic').forEach(b => b.disabled = false); }, 2000);
+        }
+    }
+
+    // --- 第二關邏輯 ---
+    let currentL2Q = null;
+    let selections = [null, null]; 
+    let currentOptions = [];
+
+    // Level 3 state
+    let l3Accounts = [];
+    let l3Selections = [];
+    let l3Resolved = false;
+
+    function spawnL2Question() {
+        if (player.hp <= 0) return;
+        isAnimating = false;
+        
+        els.card.classList.remove("anim-die-card");
+        for (let i = 0; i < 2; i++) {
+            els.taccEls[i].classList.remove('tacc-correct', 'tacc-wrong');
+            els.taccSideEls[i].dr.classList.remove('selected');
+            els.taccSideEls[i].cr.classList.remove('selected');
+        }
+        selections = [null, null];
+        
+        currentL2Q = questionsL2[Math.floor(Math.random() * questionsL2.length)];
+        currentOptions = [...currentL2Q.accs].sort(() => Math.random() - 0.5);
+        
+        els.qMain.innerText = currentL2Q.main; els.card.style.display = "block";
+        els.l2mSprite.innerText = currentL2Q.sprite;
+        els.l2mName.innerText = currentL2Q.name;
+        els.l2mRow.style.display = "flex";
+        for (let i = 0; i < 2; i++) {
+            els.accNames[i].innerText = currentOptions[i].name;
+            els.taccTitles[i].innerText = currentOptions[i].name;
+            updateToggleUI(i);
+        }
+        updateTAccounts();
+
+        els.btnCast.disabled = false;
+        els.dialogue.innerText = `⚔️ ${currentL2Q.name} 出現了！請在 T 型帳戶中點選 借 (Dr) 或 貸 (Cr)。`;
+    }
+
+    function updateTAccounts() {
+        if (!currentOptions) return;
+        for (let i = 0; i < 2; i++) {
+            const opt = currentOptions[i];
+            els.taccSideEls[i].dr.classList.remove('selected');
+            els.taccSideEls[i].cr.classList.remove('selected');
+            els.taccArrowEls[i].dr.innerText = '';
+            els.taccArrowEls[i].cr.innerText = '';
+            els.taccDescEls[i].dr.innerText = '';
+            els.taccDescEls[i].cr.innerText = '';
+            
+            if (!opt) continue;
+            
+            const isDead = ['Asset','Expense','Drawings'].includes(opt.cat);
+            const drIncrease = opt.contra ? !isDead : isDead;
+            els.taccArrowEls[i].dr.innerText = drIncrease ? '⬆️' : '⬇️';
+            els.taccDescEls[i].dr.innerText = drIncrease ? '增加' : '減少';
+            els.taccArrowEls[i].cr.innerText = drIncrease ? '⬇️' : '⬆️';
+            els.taccDescEls[i].cr.innerText = drIncrease ? '減少' : '增加';
+            
+            if (selections[i] === 'Dr') els.taccSideEls[i].dr.classList.add('selected');
+            else if (selections[i] === 'Cr') els.taccSideEls[i].cr.classList.add('selected');
+        }
+    }
+
+    window.toggleSide = function(rowIndex, side) {
+        if (isAnimating) return;
+        selections[rowIndex] = side; updateToggleUI(rowIndex);
+        updateTAccounts();
+        if (selections[0] !== null && selections[1] !== null) els.dialogue.innerText = "能量準備就緒，發動魔法！";
+    }
+
+    function updateToggleUI(rowIndex) {
+        els.btnsDr[rowIndex].className = "btn-toggle" + (selections[rowIndex] === 'Dr' ? " active-dr" : "");
+        els.btnsCr[rowIndex].className = "btn-toggle" + (selections[rowIndex] === 'Cr' ? " active-cr" : "");
+    }
+
+    window.castDoubleEntry = function() {
+        if (isAnimating || player.hp <= 0) return;
+
+        if (selections[0] === null || selections[1] === null) { els.dialogue.innerText = "⚠️ 必須為兩個帳戶都選擇 Dr 或 Cr！"; return; }
+        if (selections[0] === selections[1]) {
+            els.dialogue.innerText = "⚠️ 魔法失敗：必須一借一貸 (Double Entry)！";
+            els.gameContainer.classList.add("anim-shake"); setTimeout(() => els.gameContainer.classList.remove("anim-shake"), 400);
+            return;
+        }
+
+        isAnimating = true; els.btnCast.disabled = true;
+        let isCorrect = (selections[0] === currentOptions[0].ans && selections[1] === currentOptions[1].ans);
+
+        if (isCorrect) {
+            for (let i = 0; i < 2; i++) els.taccEls[i].classList.add('tacc-correct');
+            
+            setTimeout(() => {
+                els.card.classList.add("anim-die-card"); 
+                let expGain = calcExpGain(40, currentOptions[0].cat); player.exp += expGain; player.score += 200;
+                showPopup(`+${expGain} EXP`); updateHUD();
+                els.dialogue.innerText = `✨ 雙重施法成功！\n${currentL2Q.exp}`;
+                
+                checkLevelUp(() => setTimeout(spawnL2Question, 1500));
+            }, 300);
+        } else {
+            var cls2 = charClasses[player.charClass];
+            var shouldLoseHP2 = !cls2 || Math.random() >= cls2.wrongAvoid;
+            if (shouldLoseHP2) { player.hp -= 1; }
+            updateHUD();
+            for (let i = 0; i < 2; i++) els.taccEls[i].classList.add('tacc-wrong');
+            els.gameContainer.classList.add("anim-shake");
+            
+            setTimeout(() => {
+                els.gameContainer.classList.remove("anim-shake");
+                for (let i = 0; i < 2; i++) els.taccEls[i].classList.remove('tacc-wrong');
+            }, 700);
+            els.dialogue.innerText = `💥 能量反噬！正確應該是：\n${currentL2Q.exp}`;
+            
+            if (player.hp <= 0) setTimeout(gameOver, 1500);
+            else setTimeout(() => { isAnimating = false; els.btnCast.disabled = false; }, 2500);
+        }
+    }
+
+    // ==========================================
+    // ============ 第三關 (Level 3) ============
+    // ==========================================
+    window.prepareLevel3 = function() {
+        els.mainMenu.style.display = "none";
+        els.intro3.style.display = "flex";
+        setTimeout(() => els.intro3.style.opacity = "1", 50);
+    }
+
+    window.showTeach = function(level) {
+        var overlay = els.teachOverlay || document.getElementById('teach-overlay');
+        var box = document.getElementById('teach-content');
+        var html = '';
+
+        if (level === 1) {
+            html = `
+                <div class="teach-title">📖 分類大挑戰 — 教學</div>
+                <div class="teach-section">
+                    <div class="sec-title">六大會計類別</div>
+                    <div class="sec-body">每個帳戶都屬於以下其中一個類別：</div>
+                    <div class="teach-example">
+                        <div class="ex-row"><span class="ex-n">🛡️ 資產 (Asset)</span><span class="ex-d" style="color:var(--c-asset);">💰資源</span></div>
+                        <div class="ex-row"><span class="ex-n">⛓️ 負債 (Liability)</span><span class="ex-c" style="color:var(--c-liability);">📄欠款</span></div>
+                        <div class="ex-row"><span class="ex-n">👑 資本 (Capital)</span><span class="ex-c" style="color:var(--c-equity);">🏠業主</span></div>
+                        <div class="ex-row"><span class="ex-n">🛍️ 提用 (Drawings)</span><span class="ex-d" style="color:var(--c-drawings);">🏧提取</span></div>
+                        <div class="ex-row"><span class="ex-n">✨ 收入 (Revenue)</span><span class="ex-c" style="color:var(--c-revenue);">📈賺取</span></div>
+                        <div class="ex-row"><span class="ex-n">🔥 費用 (Expense)</span><span class="ex-d" style="color:var(--c-expense);">💸支出</span></div>
+                    </div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">玩法說明</div>
+                    <div class="sec-body">怪獸會顯示一個帳戶名稱（如「現金」），你需要在下方六個類別按鈕中選出正確的分類。答對可獲得經驗值，答錯會扣 HP！</div>
+                </div>
+                <button class="teach-close" onclick="hideTeach()">✅ 明白，開始挑戰</button>
+            `;
+        } else if (level === 15) {
+            html = `
+                <div class="teach-title">📖 借貸試煉 — 教學</div>
+                <div class="teach-section">
+                    <div class="sec-title">DEAD — 借記 (Dr) 增加</div>
+                    <div class="teach-example">
+                        <div class="ex-row"><span class="ex-n">🛡️ 資產 (Asset)</span><span class="ex-d">借⬆️ 增 / 貸⬇️ 減</span></div>
+                        <div class="ex-row"><span class="ex-n">🔥 費用 (Expense)</span><span class="ex-d">借⬆️ 增 / 貸⬇️ 減</span></div>
+                        <div class="ex-row"><span class="ex-n">🛍️ 提用 (Drawings)</span><span class="ex-d">借⬆️ 增 / 貸⬇️ 減</span></div>
+                    </div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">CLIC — 貸記 (Cr) 增加</div>
+                    <div class="teach-example">
+                        <div class="ex-row"><span class="ex-n">⛓️ 負債 (Liability)</span><span class="ex-c">借⬇️ 減 / 貸⬆️ 增</span></div>
+                        <div class="ex-row"><span class="ex-n">👑 資本 (Capital)</span><span class="ex-c">借⬇️ 減 / 貸⬆️ 增</span></div>
+                        <div class="ex-row"><span class="ex-n">✨ 收入 (Revenue)</span><span class="ex-c">借⬇️ 減 / 貸⬆️ 增</span></div>
+                    </div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">玩法說明</div>
+                    <div class="sec-body">怪獸會顯示一個帳戶及其類別，並問你「增加該記？」或「減少該記？」。按 DEAD/CLIC 口訣選擇借 (Dr) 或貸 (Cr)。</div>
+                </div>
+                <button class="teach-close" onclick="hideTeach()">✅ 明白，開始挑戰</button>
+            `;
+        } else if (level === 2) {
+            html = `
+                <div class="teach-title">📖 雙重對決 — 教學</div>
+                <div class="teach-section">
+                    <div class="sec-title">雙式簿記 (Double Entry)</div>
+                    <div class="sec-body">每筆交易都會影響 <strong>兩個</strong> 帳戶，而且必須 <strong>一借一貸</strong>！</div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">DEAD / CLIC 複習</div>
+                    <div class="teach-example">
+                        <div class="ex-row"><span class="ex-n">🛡️ 資產、🔥 費用、🛍️ 提用</span><span class="ex-d">增加記 Dr</span></div>
+                        <div class="ex-row"><span class="ex-n">⛓️ 負債、👑 資本、✨ 收入</span><span class="ex-c">增加記 Cr</span></div>
+                    </div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">玩法說明</div>
+                    <div class="sec-body">先看交易情境（例如「公司以現金購入新電腦」），然後為兩個相關帳戶分別選擇 Dr 或 Cr。選好後按「⚡ 發動雙重魔法」！必須一借一貸才算正確。</div>
+                </div>
+                <button class="teach-close" onclick="hideTeach()">✅ 明白，開始挑戰</button>
+            `;
+        } else if (level === 3) {
+            html = `
+                <div class="teach-title">📖 試算表教學</div>
+                <div class="teach-section">
+                    <div class="sec-title">什麼是試算表 (Trial Balance)?</div>
+                    <div class="sec-body">試算表是會計循環中的一個步驟，列出所有分類帳戶及其結餘，用來檢查借貸是否平衡。如果所有分錄正確，借方總額應等於貸方總額。</div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">正常餘額方向 (Normal Balance)</div>
+                    <div class="sec-body">每個帳戶按其類別，有「正常」的借貸方向：</div>
+                    <div class="teach-example">
+                        <div class="ex-row"><span class="ex-n">🛡️ 資產 (Asset)</span><span class="ex-d">借 Dr</span></div>
+                        <div class="ex-row"><span class="ex-n">🔥 費用 (Expense)</span><span class="ex-d">借 Dr</span></div>
+                        <div class="ex-row"><span class="ex-n">🛍️ 提用 (Drawings)</span><span class="ex-d">借 Dr</span></div>
+                        <div class="ex-row"><span class="ex-n">⛓️ 負債 (Liability)</span><span class="ex-c">貸 Cr</span></div>
+                        <div class="ex-row"><span class="ex-n">👑 資本 (Capital)</span><span class="ex-c">貸 Cr</span></div>
+                        <div class="ex-row"><span class="ex-n">✨ 收入 (Revenue)</span><span class="ex-c">貸 Cr</span></div>
+                    </div>
+                    <div class="sec-body"><strong>💡 DEAD</strong> = Dr balance (Asset, Expense, Drawings)<br><strong>💡 CLIC</strong> = Cr balance (Capital, Liability, Income)</div>
+                </div>
+                <div class="teach-section">
+                    <div class="sec-title">DSE 格式範例</div>
+                    <div class="teach-example">
+                        <div class="ex-row"><span class="ex-n"></span><span class="ex-d">借 Dr ($)</span><span class="ex-c">貸 Cr ($)</span></div>
+                        <div class="ex-sep"></div>
+                        <div class="ex-row"><span class="ex-n">銀行存款 Bank</span><span class="ex-d">50,000</span><span class="ex-c"></span></div>
+                        <div class="ex-row"><span class="ex-n">應付貨款 Trade Pay.</span><span class="ex-d"></span><span class="ex-c">30,000</span></div>
+                        <div class="ex-row"><span class="ex-n">資本 Capital</span><span class="ex-d"></span><span class="ex-c">100,000</span></div>
+                        <div class="ex-row"><span class="ex-n">銷貨 Sales</span><span class="ex-d"></span><span class="ex-c">60,000</span></div>
+                        <div class="ex-row"><span class="ex-n">購貨 Purchases</span><span class="ex-d">120,000</span><span class="ex-c"></span></div>
+                        <div class="ex-sep"></div>
+                        <div class="ex-row"><span class="ex-n" style="font-weight:900;">合計 Total</span><span class="ex-d">170,000</span><span class="ex-c">190,000</span></div>
+                    </div>
+                    <div class="sec-body">⚠️ 如果不平衡，代表有分錄出錯！</div>
+                </div>
+                <button class="teach-close" onclick="hideTeach()">✅ 明白，開始挑戰</button>
+            `;
+        }
+
+        box.innerHTML = html;
+        overlay.style.display = 'flex';
+    }
+
+    window.hideTeach = function() {
+        var overlay = els.teachOverlay || document.getElementById('teach-overlay');
+        if (overlay) overlay.style.display = 'none';
+    }
+
+    window.startLevel3 = function() {
+        currentStage = 3; resetPlayer(); applyClassBonuses(); l3Resolved = false;
+        hideTeach();
+        els.intro3.style.opacity = "0";
+        setTimeout(() => {
+            els.intro3.style.display = "none";
+            els.mainHud.style.display = "block";
+            els.battleArena.style.display = "flex";
+            els.menus.style.display = "block";
+
+            els.l1Content.style.display = "none";
+            els.l15Content.style.display = "none";
+            els.l2Content.style.display = "none";
+            els.l3Content.style.display = "flex";
+
+            els.menuL1.style.display = "none";
+            els.menuL15.style.display = "none";
+            els.menuL2.style.display = "none";
+            els.menuL3.style.display = "flex";
+
+            els.dialogueBox.style.display = "block";
+            els.dialogue.innerText = "⚖️ 試算魔王出現了！將每個餘額放到正確的借／貸欄位！";
+
+            spawnL3Round();
+        }, 200);
+    }
+
+    function getL3_accounts(count) {
+        let pool = [...monstersL1];
+        for (let i = pool.length - 1; i > 0; i--) {
+            let j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        return pool.slice(0, count).map(m => {
+            let balance = Math.floor(Math.random() * 90000 + 10000);
+            let isDr = (m.category === 'Asset' || m.category === 'Expense' || m.category === 'Drawings');
+            // Contra accounts flip the normal balance rule
+            if (m.contra) isDr = !isDr;
+            return {
+                eng: m.eng, chi: m.chi, category: m.category,
+                sprite: m.sprite, mName: m.mName, contra: m.contra,
+                balance: balance,
+                correct: isDr ? 'Dr' : 'Cr'
+            };
+        });
+    }
+
+    function spawnL3Round() {
+        l3Accounts = getL3_accounts(5);
+        l3Selections = l3Accounts.map(() => null);
+        l3Resolved = false;
+
+        els.l3BossSprite.innerText = "👹";
+        els.l3BossName.innerText = "試算魔王";
+
+        els.tbRows.innerHTML = '';
+        els.tbTotals.style.display = 'none';
+        els.l3Status.innerText = '點擊借／貸欄位放入餘額';
+        els.btnSettle.disabled = false;
+        els.btnSettle.innerText = '⚖️ 結算試算表';
+
+        l3Accounts.forEach((acc, i) => {
+            let row = document.createElement('div');
+            row.className = 'tb-row';
+            row.id = 'tb-row-' + i;
+            row.innerHTML = `
+                <div class="tb-name">${acc.chi}<br><span style="font-weight:400;font-size:10px;color:#64748b;">${acc.eng}</span></div>
+                <div class="tb-cell tb-cell-dr" data-row="${i}" data-side="Dr" onclick="toggleL3Account(${i},'Dr')">
+                    <span class="tb-placeholder">+</span>
+                </div>
+                <div class="tb-cell tb-cell-cr" data-row="${i}" data-side="Cr" onclick="toggleL3Account(${i},'Cr')">
+                    <span class="tb-placeholder">+</span>
+                </div>
+            `;
+            // Store balance in dataset for the toggle function
+            row.dataset.balance = acc.balance;
+            els.tbRows.appendChild(row);
+        });
+    }
+
+    window.toggleL3Account = function(index, side) {
+        if (l3Resolved) return;
+        let old = l3Selections[index];
+        let newSel = (old === side) ? null : side;
+        l3Selections[index] = newSel;
+
+        let row = document.getElementById('tb-row-' + index);
+        let drCell = row.querySelector('.tb-cell-dr');
+        let crCell = row.querySelector('.tb-cell-cr');
+        let balance = parseInt(row.dataset.balance);
+        let amtStr = '$' + balance.toLocaleString('en-US');
+
+        // Clear both cells
+        drCell.className = 'tb-cell tb-cell-dr';
+        crCell.className = 'tb-cell tb-cell-cr';
+        drCell.innerHTML = '<span class="tb-placeholder">+</span>';
+        crCell.innerHTML = '<span class="tb-placeholder">+</span>';
+
+        if (newSel === 'Dr') {
+            drCell.classList.add('occupied', 'occupied-dr');
+            drCell.innerHTML = '<span class="tb-amount dr-amt">' + amtStr + '</span>';
+        } else if (newSel === 'Cr') {
+            crCell.classList.add('occupied', 'occupied-cr');
+            crCell.innerHTML = '<span class="tb-amount cr-amt">' + amtStr + '</span>';
+        }
+    }
+
+    window.settleL3 = function() {
+        if (isAnimating || l3Resolved) return;
+        if (l3Selections.some(s => s === null)) {
+            els.dialogue.innerText = "⚠️ 必須為每個帳戶選擇借或貸！";
+            return;
+        }
+
+        isAnimating = true;
+        els.btnSettle.disabled = true;
+        l3Resolved = true;
+
+        let totals = l3Selections.reduce((acc, sel, i) => {
+            acc[sel] += l3Accounts[i].balance;
+            return acc;
+        }, { Dr: 0, Cr: 0 });
+
+        let allCorrect = true;
+        let rowEls = els.tbRows.querySelectorAll('.tb-row');
+        l3Selections.forEach((sel, i) => {
+            let isCorrect = (sel === l3Accounts[i].correct);
+            if (!isCorrect) allCorrect = false;
+            rowEls[i].classList.add(isCorrect ? 'correct' : 'wrong');
+            rowEls[i].classList.add('resolved');
+        });
+
+        els.tbTotalDr.innerText = '$' + totals.Dr.toLocaleString('en-US');
+        els.tbTotalCr.innerText = '$' + totals.Cr.toLocaleString('en-US');
+        els.tbTotals.style.display = 'block';
+
+        if (allCorrect) {
+            els.l3Status.innerText = '✅ 所有帳戶正確！借貸平衡！';
+            els.btnSettle.innerText = '✅ 已結算';
+            els.l3BossSprite.innerText = '💀';
+            els.l3BossName.innerText = '試算魔王 (擊敗)';
+            els.dialogue.innerText = '✨ 試算表完美平衡！你擊敗了試算魔王！';
+            let expGain = calcExpGain(60, 'Capital');
+            player.exp += expGain;
+            player.score += 400;
+            showPopup(`+${expGain} EXP 🏆`);
+            updateHUD();
+            checkLevelUp(() => {
+                setTimeout(() => {
+                    els.l3BossSprite.innerText = '👹';
+                    els.l3BossName.innerText = '試算魔王';
+                    spawnL3Round();
+                    isAnimating = false;
+                }, 1500);
+            });
+        } else {
+            els.l3Status.innerText = '❌ 有帳戶放錯了！試算表不平衡！';
+            els.btnSettle.innerText = '❌ 不平衡';
+            els.dialogue.innerText = '💥 試算表不平衡！試算魔王發動攻擊！';
+
+            // Auto-correct display after brief delay
+            setTimeout(() => {
+                l3Accounts.forEach((acc, i) => {
+                    let rowEl = document.getElementById('tb-row-' + i);
+                    let drCell = rowEl.querySelector('.tb-cell-dr');
+                    let crCell = rowEl.querySelector('.tb-cell-cr');
+                    drCell.className = 'tb-cell tb-cell-dr';
+                    crCell.className = 'tb-cell tb-cell-cr';
+                    let amtStr = '$' + acc.balance.toLocaleString('en-US');
+
+                    if (acc.correct === 'Dr') {
+                        drCell.innerHTML = '<span class="tb-amount dr-amt">' + amtStr + '</span>';
+                        drCell.classList.add('occupied');
+                    } else {
+                        crCell.innerHTML = '<span class="tb-amount cr-amt">' + amtStr + '</span>';
+                        crCell.classList.add('occupied');
+                    }
+                    rowEl.classList.remove('wrong');
+                    rowEl.classList.add('correct');
+                });
+
+                els.dialogue.innerText = '💡 已顯示正確答案。準備下一輪！';
+                els.btnSettle.innerText = '⚖️ 重新結算';
+
+                var cls3 = charClasses[player.charClass];
+                var shouldLoseHP3 = !cls3 || Math.random() >= cls3.wrongAvoid;
+                if (shouldLoseHP3) { player.hp -= 1; }
+                updateHUD();
+
+                if (player.hp <= 0) {
+                    setTimeout(gameOver, 1500);
+                } else {
+                    setTimeout(() => {
+                        spawnL3Round();
+                        isAnimating = false;
+                    }, 2500);
+                }
+            }, 1500);
+
+            els.gameContainer.classList.add("anim-shake");
+            setTimeout(() => els.gameContainer.classList.remove("anim-shake"), 400);
+        }
+    }
+
+</script>
+</body>
+</html>
